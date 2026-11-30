@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Video Sifat</string>
+    <string name="subtitle">Clean up dark, noisy videos</string>
+    <string name="step1">1. Pick a video</string>
+    <string name="step1_hint">Pick a video shot on the front camera or in poor light.</string>
+    <string name="pick">Pick video</string>
+    <string name="pick_other">Pick another video</string>
+    <string name="file_line">%1$s\n%2$s</string>
+    <string name="file_details">%1$s · %2$s · %3$s</string>
+    <string name="analysing">Analysing video…</string>
+    <string name="step2">2. Check the result</string>
+    <string name="preview_wait">Preparing preview…</string>
+    <string name="preview_hint">Press and hold the picture to see the original.</string>
+    <string name="label_time">Which part of the video to show</string>
+    <string name="step3">3. Adjust</string>
+    <string name="label_denoise">Noise reduction: %1$d%%</string>
+    <string name="label_sharp">Sharpness: %1$d%%</string>
+    <string name="label_light">Light correction: %1$d%%</string>
+    <string name="label_color">Colour correction: %1$d%%</string>
+    <string name="auto">Back to auto settings</string>
+    <string name="step4">4. Save</string>
+    <string name="start">Enhance and save</string>
+    <string name="cancel">Cancel</string>
+    <string name="progress_wait">Preparing…</string>
+    <string name="progress_run">Processing… %1$d%%</string>
+    <string name="progress_left">about %1$s left</string>
+    <string name="progress_save">Saving file…</string>
+    <string name="keep_open">Keep the app open and in front until it finishes.</string>
+    <string name="suffix">_enhanced</string>
+    <string name="result_ok">Done!</string>
+    <string name="result_fail">Could not finish</string>
+    <string name="result_line">%1$d frames · %2$s · %3$s\nProcessing time: %4$s</string>
+    <string name="result_no_audio">Note: this audio format could not be copied into MP4 — the result has no sound.</string>
+    <string name="open">Open video</string>
+    <string name="share">Share</string>
+    <string name="no_player">No app found to play the video.</string>
+    <string name="err_open">Could not read the video. If it is in the cloud (Google Drive etc.), download it to the phone first.</string>
+    <string name="err_preview">Could not prepare the preview: %1$s</string>
+    <string name="err_cancelled">Cancelled.</string>
+    <string name="err_io">File error: %1$s\nCheck that there is enough free storage.</string>
+    <string name="err_memory">Out of memory. Close other apps and try again.</string>
+    <string name="err_unexpected">Unexpected error: %1$s</string>
+    <string name="footer">The app reduces noise, sharpens the picture and corrects light and colour. It cannot recreate lost detail: a badly blurred or out-of-focus video will not be fully restored. The original file is not changed; everything runs on the phone.</string>
+</resources>

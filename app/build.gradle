@@ -1,0 +1,43 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'uz.videosifat'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'uz.videosifat'
+        minSdk 21
+        targetSdk 34
+        versionCode 1
+        versionName '1.0'
+    }
+
+    signingConfigs {
+        // Loyiha ichidagi kalit: har safar bir xil imzo bo'ladi, shuning uchun yangi versiya eskisining ustiga o'rnatiladi.
+        release {
+            storeFile file('videosifat.jks')
+            storePassword 'videosifat'
+            keyAlias 'videosifat'
+            keyPassword 'videosifat'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}

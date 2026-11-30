@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg">#F3F6F6</color>
+    <color name="card">#FFFFFF</color>
+    <color name="primary">#303F9F</color>
+    <color name="primary_dark">#1A237E</color>
+    <color name="accent">#3949AB</color>
+    <color name="warn">#B26A00</color>
+    <color name="error">#C62828</color>
+    <color name="ok">#2E7D32</color>
+    <color name="icon_bg">#3949AB</color>
+    <color name="button_normal">#3949AB</color>
+    <color name="button_disabled">#9E9E9E</color>
+</resources>

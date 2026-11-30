@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Video Sifat</string>
+    <string name="subtitle">Улучшение тёмных и шумных видео</string>
+    <string name="step1">1. Выберите видео</string>
+    <string name="step1_hint">Выберите видео, снятое на фронтальную камеру или при плохом освещении.</string>
+    <string name="pick">Выбрать видео</string>
+    <string name="pick_other">Выбрать другое видео</string>
+    <string name="file_line">%1$s\n%2$s</string>
+    <string name="file_details">%1$s · %2$s · %3$s</string>
+    <string name="analysing">Анализ видео…</string>
+    <string name="step2">2. Посмотрите результат</string>
+    <string name="preview_wait">Подготовка предпросмотра…</string>
+    <string name="preview_hint">Нажмите и удерживайте картинку, чтобы увидеть оригинал.</string>
+    <string name="label_time">Какое место видео показать</string>
+    <string name="step3">3. Настройка</string>
+    <string name="label_denoise">Подавление шума: %1$d%%</string>
+    <string name="label_sharp">Резкость: %1$d%%</string>
+    <string name="label_light">Коррекция освещения: %1$d%%</string>
+    <string name="label_color">Коррекция цвета: %1$d%%</string>
+    <string name="auto">Вернуть автонастройку</string>
+    <string name="step4">4. Сохранение</string>
+    <string name="start">Улучшить и сохранить</string>
+    <string name="cancel">Отмена</string>
+    <string name="progress_wait">Подготовка…</string>
+    <string name="progress_run">Обработка… %1$d%%</string>
+    <string name="progress_left">осталось примерно %1$s</string>
+    <string name="progress_save">Сохранение файла…</string>
+    <string name="keep_open">Не закрывайте приложение и не переключайтесь на другие до завершения.</string>
+    <string name="suffix">_yaxshilangan</string>
+    <string name="result_ok">Готово!</string>
+    <string name="result_fail">Не удалось выполнить</string>
+    <string name="result_line">%1$d кадров · %2$s · %3$s\nВремя обработки: %4$s</string>
+    <string name="result_no_audio">Внимание: звук этого формата не удалось перенести в MP4 — результат без звука.</string>
+    <string name="open">Открыть видео</string>
+    <string name="share">Поделиться</string>
+    <string name="no_player">Не найдено приложение для воспроизведения видео.</string>
+    <string name="err_open">Не удалось прочитать видео. Если оно в облаке (Google Диск и т. п.), сначала скачайте его в память телефона.</string>
+    <string name="err_preview">Не удалось подготовить предпросмотр: %1$s</string>
+    <string name="err_cancelled">Отменено.</string>
+    <string name="err_io">Ошибка при работе с файлом: %1$s\nПроверьте, хватает ли свободного места.</string>
+    <string name="err_memory">Не хватило памяти. Закройте другие приложения и попробуйте снова.</string>
+    <string name="err_unexpected">Непредвиденная ошибка: %1$s</string>
+    <string name="footer">Приложение уменьшает шум, повышает чёткость, исправляет освещение и цвет. Оно не может воссоздать потерянные детали: сильно размытое или несфокусированное видео полностью не восстановится. Исходный файл не изменяется, всё выполняется на телефоне.</string>
+</resources>

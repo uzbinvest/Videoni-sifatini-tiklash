@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Video Sifat</string>
+    <string name="subtitle">Xira va shovqinli videolarni tiniqlashtirish</string>
+    <string name="step1">1. Videoni tanlang</string>
+    <string name="step1_hint">Old kamerada yoki yomon yorug‘likda olingan videoni tanlang.</string>
+    <string name="pick">Videoni tanlash</string>
+    <string name="pick_other">Boshqa videoni tanlash</string>
+    <string name="file_line">%1$s\n%2$s</string>
+    <string name="file_details">%1$s · %2$s · %3$s</string>
+    <string name="analysing">Video tahlil qilinmoqda…</string>
+    <string name="step2">2. Natijani ko‘ring</string>
+    <string name="preview_wait">Ko‘rinish tayyorlanmoqda…</string>
+    <string name="preview_hint">Asl holatini ko‘rish uchun rasmni bosib turing.</string>
+    <string name="label_time">Videoning qaysi joyini ko‘rsatish</string>
+    <string name="step3">3. Sozlash</string>
+    <string name="label_denoise">Shovqinni kamaytirish: %1$d%%</string>
+    <string name="label_sharp">Aniqlik: %1$d%%</string>
+    <string name="label_light">Yorug‘likni tuzatish: %1$d%%</string>
+    <string name="label_color">Rangni tuzatish: %1$d%%</string>
+    <string name="auto">Avto sozlamaga qaytarish</string>
+    <string name="step4">4. Saqlash</string>
+    <string name="start">Yaxshilash va saqlash</string>
+    <string name="cancel">Bekor qilish</string>
+    <string name="progress_wait">Tayyorlanmoqda…</string>
+    <string name="progress_run">Ishlov berilmoqda… %1$d%%</string>
+    <string name="progress_left">taxminan %1$s qoldi</string>
+    <string name="progress_save">Fayl saqlanmoqda…</string>
+    <string name="keep_open">Jarayon tugaguncha ilovani yopmang va boshqa ilovaga o‘tmang.</string>
+    <string name="suffix">_yaxshilangan</string>
+    <string name="result_ok">Tayyor!</string>
+    <string name="result_fail">Bajarib bo‘lmadi</string>
+    <string name="result_line">%1$d kadr · %2$s · %3$s\nIshlov vaqti: %4$s</string>
+    <string name="result_no_audio">Diqqat: bu videoning ovoz formatini MP4 ga ko‘chirib bo‘lmadi — natija ovozsiz.</string>
+    <string name="open">Videoni ochish</string>
+    <string name="share">Ulashish</string>
+    <string name="no_player">Videoni ochadigan ilova topilmadi.</string>
+    <string name="err_open">Videoni o‘qib bo‘lmadi. Agar u bulutda (Google Drive va h.k.) bo‘lsa, avval telefon xotirasiga yuklab oling.</string>
+    <string name="err_preview">Ko‘rinishni tayyorlab bo‘lmadi: %1$s</string>
+    <string name="err_cancelled">Bekor qilindi.</string>
+    <string name="err_io">Fayl bilan ishlashda xato: %1$s\nXotirada bo‘sh joy yetarli ekanini tekshiring.</string>
+    <string name="err_memory">Xotira yetmadi. Boshqa ilovalarni yopib, qayta urinib ko‘ring.</string>
+    <string name="err_unexpected">Kutilmagan xato: %1$s</string>
+    <string name="footer">Ilova shovqinni kamaytiradi, tasvirni tiniqlashtiradi, yorug‘lik va rangni to‘g‘rilaydi. U yo‘qolgan detallarni qayta yarata olmaydi: juda xira yoki fokusdan chiqqan video to‘liq tiklanmaydi. Asl fayl o‘zgarmaydi, hammasi telefonning o‘zida bajariladi.</string>
+</resources>
