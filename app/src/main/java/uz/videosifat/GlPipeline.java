@@ -13,15 +13,20 @@ import java.nio.FloatBuffer;
 
 /**
  * Kadrga ishlov berish zanjiri (joriy EGL kontekstida ishlaydi):
- * dekoder kadri -> yoritish -> fazoviy shovqin filtri -> vaqt bo'yicha filtr -> aniqlik va rang -> chiqish sirti.
+ * dekoder kadri -> yoritish -> kamera siljishini aniqlash -> kadrlarni vaqt bo'yicha jamlash ->
+ * ko'p masshtabli fazoviy shovqin filtri -> aniqlik va rang -> chiqish sirti.
  */
 final class GlPipeline {
     private static final float[] IDENTITY = {1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
 
     final int width, height;
     final int oesTexture;
-    private final int pTone, pDenoise, pTemporal, pFinish;
-    private final int[] fbo = new int[4], tex = new int[4];   // 0: yoritilgan, 1: filtrlangan, 2-3: tarix
+    private final int pTone, pThumb, pDenoise, pTemporal, pFinish;
+    private final int[] fbo = new int[5], tex = new int[5];   // 0: yoritilgan, 1-2: filtr bosqichlari, 3-4: jamlangan tarix
+    private final int[] thumbFbo = new int[1], thumbTex = new int[1];
+    private final int thumbW, thumbH;
+    private final ByteBuffer thumbPixels;
+    private final MotionEstimator motion;
     private final FloatBuffer quad;
     private int history = 0;
     private boolean firstFrame = true;
@@ -31,6 +36,7 @@ final class GlPipeline {
         this.height = height;
         String vertex = load(res, R.raw.vertex);
         pTone = program(vertex, "#extension GL_OES_EGL_image_external : require\n#define SAMPLER samplerExternalOES\n" + load(res, R.raw.tone));
+        pThumb = program(vertex, load(res, R.raw.thumb));
         pDenoise = program(vertex, load(res, R.raw.denoise));
         pTemporal = program(vertex, load(res, R.raw.temporal));
         pFinish = program(vertex, load(res, R.raw.finish));
@@ -47,24 +53,35 @@ final class GlPipeline {
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
         GLES20.glTexParameteri(GLES11Ext.GL_TEXTURE_EXTERNAL_OES, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
 
-        GLES20.glGenTextures(4, tex, 0);
-        GLES20.glGenFramebuffers(4, fbo, 0);
-        for (int i = 0; i < 4; i++) {
-            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, tex[i]);
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
-            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
-            GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, width, height, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
-            GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, fbo[i]);
-            GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, tex[i], 0);
-            int status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
-            if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) throw new RuntimeException("GL: framebuffer " + width + "x" + height + " status " + status);
-        }
+        GLES20.glGenTextures(tex.length, tex, 0);
+        GLES20.glGenFramebuffers(fbo.length, fbo, 0);
+        for (int i = 0; i < tex.length; i++) target(tex[i], fbo[i], width, height);
+        // harakatni baholash uchun kichraytirilgan nusxa (taxminan 4 marta kichik)
+        int f = Math.min(width, height) >= 480 ? 4 : 2;
+        thumbW = Math.max(16, width / f);
+        thumbH = Math.max(16, height / f);
+        GLES20.glGenTextures(1, thumbTex, 0);
+        GLES20.glGenFramebuffers(1, thumbFbo, 0);
+        target(thumbTex[0], thumbFbo[0], thumbW, thumbH);
+        thumbPixels = ByteBuffer.allocateDirect(thumbW * thumbH * 4).order(ByteOrder.nativeOrder());
+        motion = new MotionEstimator(thumbW, thumbH);
         GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
         GLES20.glDisable(GLES20.GL_BLEND);
         GLES20.glDisable(GLES20.GL_DEPTH_TEST);
         GLES20.glDisable(GLES20.GL_CULL_FACE);
+    }
+
+    private static void target(int texture, int framebuffer, int w, int h) {
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, texture);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, w, h, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, framebuffer);
+        GLES20.glFramebufferTexture2D(GLES20.GL_FRAMEBUFFER, GLES20.GL_COLOR_ATTACHMENT0, GLES20.GL_TEXTURE_2D, texture, 0);
+        int status = GLES20.glCheckFramebufferStatus(GLES20.GL_FRAMEBUFFER);
+        if (status != GLES20.GL_FRAMEBUFFER_COMPLETE) throw new RuntimeException("GL: framebuffer " + w + "x" + h + " status " + status);
     }
 
     private static String load(Resources res, int id) {
@@ -161,26 +178,50 @@ final class GlPipeline {
         tone(stMatrix, fbo[0], t.black, t.white, t.gamma, t.wb[0], t.wb[1], t.wb[2]);
         int current = tex[0];
         if (t.denoise) {
-            begin(pDenoise, fbo[1], IDENTITY);
-            bind(pDenoise, "uTex", 0, GLES20.GL_TEXTURE_2D, current);
-            set(pDenoise, "uSigmaY", t.sigmaY);
-            set(pDenoise, "uSigmaC", t.sigmaC);
+            // 1) kameraning umumiy siljishi: kichraytirilgan yorqinlik rasmini o'qib, oldingi kadr bilan solishtiramiz
+            begin(pThumb, thumbFbo[0], IDENTITY);
+            GLES20.glViewport(0, 0, thumbW, thumbH);
+            bind(pThumb, "uTex", 0, GLES20.GL_TEXTURE_2D, tex[0]);
+            set(pThumb, "uF", width / (float) thumbW);
             draw();
+            thumbPixels.position(0);
+            GLES20.glPixelStorei(GLES20.GL_PACK_ALIGNMENT, 1);
+            GLES20.glReadPixels(0, 0, thumbW, thumbH, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, thumbPixels);
+            motion.push(thumbPixels, 4);
+            boolean accumulate = !firstFrame && motion.valid;
 
-            int dst = history == 0 ? 3 : 2;   // tarix buferlari: 2 va 3
-            int prev = history == 0 ? 2 : 3;
+            // 2) vaqt bo'yicha jamlash: tarix siljishga moslab olinadi
+            int dst = history == 0 ? 4 : 3;
+            int prev = history == 0 ? 3 : 4;
             begin(pTemporal, fbo[dst], IDENTITY);
-            bind(pTemporal, "uTex", 0, GLES20.GL_TEXTURE_2D, tex[1]);
+            bind(pTemporal, "uTex", 0, GLES20.GL_TEXTURE_2D, tex[0]);
             bind(pTemporal, "uPrev", 1, GLES20.GL_TEXTURE_2D, tex[prev]);
-            set(pTemporal, "uBlend", firstFrame ? 0f : t.blend);
+            GLES20.glUniform2f(GLES20.glGetUniformLocation(pTemporal, "uShift"), -motion.dx / thumbW, -motion.dy / thumbH);
             set(pTemporal, "uThresh", t.thresh);
+            set(pTemporal, "uMaxN", accumulate ? t.maxFrames : 0f);
             draw();
             history = 1 - history;
             firstFrame = false;
             current = tex[dst];
+
+            // 3) ko'p masshtabli fazoviy filtr: qadam 1, 2, 4, 8 piksel
+            int ping = 1;
+            for (int i = 0; i < Tuning.LEVELS; i++) {
+                begin(pDenoise, fbo[ping], IDENTITY);
+                bind(pDenoise, "uTex", 0, GLES20.GL_TEXTURE_2D, current);
+                set(pDenoise, "uStep", (float) (1 << i));
+                set(pDenoise, "uSigmaY", t.sigmaY[i]);
+                set(pDenoise, "uSigmaC", t.sigmaC[i]);
+                set(pDenoise, "uRef", i == 0 ? 0.5f : 0f);
+                draw();
+                current = tex[ping];
+                ping = ping == 1 ? 2 : 1;
+            }
         }
         begin(pFinish, 0, IDENTITY);
         bind(pFinish, "uTex", 0, GLES20.GL_TEXTURE_2D, current);
+        bind(pFinish, "uOrig", 1, GLES20.GL_TEXTURE_2D, tex[0]);
+        set(pFinish, "uGrain", t.grain);
         set(pFinish, "uSharp", t.sharp);
         set(pFinish, "uGate", t.gate);
         set(pFinish, "uContrast", t.contrast);

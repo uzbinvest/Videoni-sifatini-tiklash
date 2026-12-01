@@ -11,6 +11,8 @@ uniform float uSharp;     // 0..~2
 uniform float uGate;      // shu qiymatdan kichik farqlar kuchaytirilmaydi (qolgan shovqin)
 uniform float uContrast;  // -0.5..1
 uniform float uSat;       // 1 = o'zgarishsiz
+uniform sampler2D uOrig;  // filtrlanmagan (faqat yoritilgan) kadr
+uniform float uGrain;     // asl mayda yorqinlik to'qimasining qaytariladigan ulushi (tabiiy ko'rinish uchun)
 
 const vec3 W = vec3(0.299, 0.587, 0.114);
 
@@ -33,8 +35,13 @@ void main() {
         float d = 1.3 * (y - dot(fine, W)) + 0.9 * (y - dot(wide, W));
         // juda mayda farqlar (qolgan shovqin) kuchaytirilmaydi, katta farqlarda halo cheklanadi
         d *= smoothstep(uGate, uGate * 4.0, abs(d));
-        d = clamp(d * uSharp, -0.13, 0.13);
+        d = clamp(d * uSharp, -0.08, 0.08);
         c += vec3(d);
+    }
+    if (uGrain > 0.001) {
+        // haddan tashqari silliq, "chizilgan" ko'rinish bo'lmasligi uchun asl yorqinlik to'qimasidan ozgina qaytariladi
+        float g = dot(texture2D(uOrig, vUv).rgb, W) - dot(texture2D(uTex, vUv).rgb, W);
+        c += vec3(clamp(g, -0.06, 0.06) * uGrain);
     }
     c = clamp(c, 0.0, 1.0);
     vec3 s = c * c * (3.0 - 2.0 * c);

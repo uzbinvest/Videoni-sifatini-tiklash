@@ -372,7 +372,7 @@ public class MainActivity extends Activity {
                 String error = null;
                 try {
                     synchronized (codecLock) {
-                        frames = Previewer.render(MainActivity.this, uri, v, t, timeUs, 8);
+                        frames = Previewer.render(MainActivity.this, uri, v, t, timeUs, 10);
                     }
                 } catch (IOException e) {
                     error = describe(e);

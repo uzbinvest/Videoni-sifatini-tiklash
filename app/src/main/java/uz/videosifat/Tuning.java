@@ -2,14 +2,27 @@ package uz.videosifat;
 
 /** Shaderlarga beriladigan yakuniy qiymatlar: tahlil natijasi + foydalanuvchi sozlamalari. */
 final class Tuning {
+    static final int LEVELS = 4;
+
     float black, white, gamma;
     final float[] wb = new float[3];
     boolean denoise;
-    float sigmaY, sigmaC, blend, thresh;
+    /** Vaqt bo'yicha jamlash: harakat bo'sag'asi va eng ko'p jamlanadigan kadrlar soni. */
+    float thresh;
+    int maxFrames;
+    /** Fazoviy filtr bosqichlari: qadam 1, 2, 4, 8 piksel. */
+    final float[] sigmaY = new float[LEVELS], sigmaC = new float[LEVELS];
     float sharp, gate, contrast, sat;
+    /** Asl mayda yorqinlik to'qimasining qaytariladigan ulushi. */
+    float grain;
 
     private static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
+    }
+
+    private static float gain(Analysis a, float black, float white, float gamma) {
+        float nm = clamp((a.median - black) / (white - black), 0.02f, 0.98f);
+        return gamma * (float) Math.pow(nm, gamma - 1f) / (white - black);
     }
 
     /**
@@ -31,24 +44,29 @@ final class Tuning {
             ysum += t.wb[i] * lum[i];
         }
         for (int i = 0; i < 3; i++) t.wb[i] /= ysum;
-        t.sat = 1f + 0.12f * color;
-        t.contrast = 0.15f * Math.min(light, 1f);
+        t.sat = 1f + 0.08f * color;
+        t.contrast = 0.10f * Math.min(light, 1f);
 
-        // yoritishdan keyingi shovqin darajasi: yoritish shovqinni ham kuchaytiradi
-        float nm = clamp((a.median - t.black) / (t.white - t.black), 0.02f, 0.98f);
-        float gain = t.gamma * (float) Math.pow(nm, t.gamma - 1f) / (t.white - t.black);
-        float so = clamp(a.sigma * gain, 0.002f, 0.06f);
+        // Shovqin avto yoritilgan tasvirda o'lchangan; yoritish kuchi o'zgarsa, shovqin ham shunga mos o'zgaradi.
+        float ratio = gain(a, t.black, t.white, t.gamma) / gain(a, a.black, a.white, a.gamma);
+        float s = clamp(a.sigma * clamp(ratio, 0.2f, 2f), 0.003f, 0.07f);
 
         t.denoise = denoise > 0.02f;
         float m = denoise / 0.6f;
-        t.sigmaY = clamp(2.2f * so * m, 0.006f, 0.09f);
-        t.sigmaC = 2.6f * t.sigmaY;
-        t.blend = Math.min(0.42f + 0.55f * denoise, 0.86f);
-        // past bo'sag'a: harakatdagi joylarda "iz" qolmasligi uchun vaqt bo'yicha aralashtirish ehtiyotkor
-        t.thresh = clamp(1.6f * so * m, 0.012f, 0.09f);
+        // harakat bo'sag'asi ~1/4 masshtabdagi shovqinga bog'langan (hududiy farq shu masshtabda o'lchanadi)
+        t.thresh = clamp(3.0f * s * a.falloff(4f) * Math.min(m, 1.5f), 0.01f, 0.16f);
+        t.maxFrames = t.denoise ? Math.max(2, Math.min(8, Math.round(3f + 8.4f * denoise))) : 0;
+        for (int i = 0; i < LEVELS; i++) {
+            float e = s * a.falloff(1 << i);
+            // yorqinlik ehtiyotkor tekislanadi (aks holda "chizilgan" ko'rinish paydo bo'ladi), rang - kuchliroq
+            t.sigmaY[i] = clamp(1.2f * e * m, 0.002f, 0.2f);
+            t.sigmaC[i] = clamp(4.0f * e * m, 0.004f, 0.4f);
+        }
 
-        t.sharp = sharp * 1.6f;
-        t.gate = 0.004f + (t.denoise ? 0.25f : 0.8f) * so;
+        t.sharp = sharp * 1.2f;
+        t.grain = t.denoise ? 0.15f : 0f;
+        // filtrdan keyin qolgan shovqin kuchaytirilmasligi uchun aniqlik bo'sag'asi
+        t.gate = 0.003f + (t.denoise ? 0.12f : 0.8f) * s;
         return t;
     }
 }

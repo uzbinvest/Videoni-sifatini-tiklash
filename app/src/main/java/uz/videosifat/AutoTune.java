@@ -2,13 +2,18 @@ package uz.videosifat;
 
 import android.graphics.Bitmap;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /** Bir nechta kadr asosida yorug'lik, oq balansi va shovqin darajasini baholaydi. */
 final class AutoTune {
+    private static final int BS = 32;              // shovqin o'lchanadigan blok o'lchami
+    private static final int MAX_BLOCKS = 260;     // bitta kadrdan olinadigan bloklar soni
+
     private final long[] hist = new long[256];
     private double sumR, sumG, sumB;
     private long midCount;
-    private final float[] sigmas = new float[32];
-    private int sigmaCount;
+    private final List<int[]> blocks = new ArrayList<int[]>();
 
     void addFrame(Bitmap frame) {
         int w = frame.getWidth(), h = frame.getHeight();
@@ -31,43 +36,16 @@ final class AutoTune {
                 }
             }
         }
-        // shovqin: kadr bo'ylab 64x64 bloklarda Laplas filtri javobi; bir tekis (detalsiz) bloklar shovqinni ko'rsatadi
-        final int bs = 64;
-        int nx = w / bs, ny = h / bs;
+        // shovqin tahlili uchun kadr bo'ylab bloklar saqlab qo'yiladi (yoritish parametrlari ma'lum bo'lgach hisoblanadi)
+        int nx = w / BS, ny = h / BS;
         if (nx < 1 || ny < 1) return;
-        int skip = Math.max(1, (int) Math.ceil(Math.sqrt(nx * ny / 160.0)));
-        int[] px = new int[bs * bs];
-        int[] lum = new int[bs * bs];
-        float[] est = new float[nx * ny / (skip * skip) + nx + ny + 4];
-        int count = 0;
+        int skip = Math.max(1, (int) Math.ceil(Math.sqrt(nx * ny / (double) MAX_BLOCKS)));
         for (int by = 0; by < ny; by += skip) {
             for (int bx = 0; bx < nx; bx += skip) {
-                frame.getPixels(px, 0, bs, bx * bs, by * bs, bs, bs);
-                long sum = 0;
-                for (int i = 0; i < px.length; i++) {
-                    int p = px[i];
-                    lum[i] = 299 * ((p >> 16) & 255) + 587 * ((p >> 8) & 255) + 114 * (p & 255); // x1000
-                    sum += lum[i];
-                }
-                float mean = sum / (float) px.length / 1000f;
-                if (mean < 14f || mean > 240f) continue; // qirqilgan qora/oq joylarda shovqin ko'rinmaydi
-                long acc = 0;
-                for (int y = 1; y < bs - 1; y++) {
-                    int o = y * bs;
-                    for (int x = 1; x < bs - 1; x++) {
-                        int i = o + x;
-                        acc += Math.abs(lum[i - bs] + lum[i + bs] + lum[i - 1] + lum[i + 1] - 4 * lum[i]);
-                    }
-                }
-                float meanAbs = acc / (float) ((bs - 2) * (bs - 2)) / 1000f;
-                // Gauss shovqini uchun: o'rtacha |L| = sigma * sqrt(20) * sqrt(2/pi)
-                if (count < est.length) est[count++] = meanAbs / 4.4721f / 0.7979f / 255f;
+                int[] px = new int[BS * BS];
+                frame.getPixels(px, 0, BS, bx * BS, by * BS, BS, BS);
+                blocks.add(px);
             }
-        }
-        if (count >= 4 && sigmaCount < sigmas.length) {
-            float[] e = java.util.Arrays.copyOf(est, count);
-            java.util.Arrays.sort(e);
-            sigmas[sigmaCount++] = e[count / 4];
         }
     }
 
@@ -78,6 +56,12 @@ final class AutoTune {
             if (acc >= p * total) return i / 255f;
         }
         return 1f;
+    }
+
+    private static float pick(float[] values, int count, double fraction) {
+        float[] v = java.util.Arrays.copyOf(values, count);
+        java.util.Arrays.sort(v);
+        return v[Math.min(count - 1, (int) (count * fraction))];
     }
 
     Analysis result() {
@@ -103,11 +87,70 @@ final class AutoTune {
                 a.wb[i] = (float) Math.min(Math.max(k, 0.75), 1.35);
             }
         }
-        if (sigmaCount > 0) {
-            float[] s = java.util.Arrays.copyOf(sigmas, sigmaCount);
-            java.util.Arrays.sort(s);
-            a.sigma = s[sigmaCount / 2];
-        }
+        measureNoise(a);
         return a;
+    }
+
+    /**
+     * Shovqin yoritilgan tasvirda o'lchanadi (filtrlar ham o'sha yerda ishlaydi): bir tekis bloklar ichidagi
+     * yorqinlik tarqoqligi. To'liq o'lchamda (16x16) va 4 marta kichraytirilgan holda (8x8) o'lchab,
+     * ularning nisbatidan shovqinning donadorligi topiladi.
+     */
+    private void measureNoise(Analysis a) {
+        if (blocks.size() < 12) return;
+        // yoritish jadvali: 0..255 -> yoritilgan qiymat (kanal ko'paytuvchisisiz)
+        float[] lut = new float[256];
+        for (int i = 0; i < 256; i++) {
+            float v = Math.min(Math.max((i / 255f - a.black) / (a.white - a.black), 0f), 1f);
+            lut[i] = (float) Math.pow(v, a.gamma);
+        }
+        float[] fine = new float[blocks.size() * 4];
+        float[] coarse = new float[blocks.size()];
+        int nf = 0, nc = 0;
+        float[] lum = new float[BS * BS];
+        float[] small = new float[64];
+        for (int[] px : blocks) {
+            double mean = 0;
+            for (int i = 0; i < px.length; i++) {
+                int p = px[i];
+                float r = Math.min(lut[(p >> 16) & 255] * a.wb[0], 1f);
+                float g = Math.min(lut[(p >> 8) & 255] * a.wb[1], 1f);
+                float b = Math.min(lut[p & 255] * a.wb[2], 1f);
+                lum[i] = 0.299f * r + 0.587f * g + 0.114f * b;
+                mean += lum[i];
+            }
+            mean /= px.length;
+            if (mean < 0.06 || mean > 0.94) continue; // qirqilgan qora/oq joylarda shovqin ko'rinmaydi
+            for (int q = 0; q < 4; q++) fine[nf++] = std(lum, BS, (q & 1) * 16, (q >> 1) * 16, 16);
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    float s = 0;
+                    for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) s += lum[(y * 4 + j) * BS + x * 4 + i];
+                    small[y * 8 + x] = s / 16f;
+                }
+            }
+            coarse[nc++] = std(small, 8, 0, 0, 8);
+        }
+        if (nc < 8) return;
+        float sFine = pick(fine, nf, 0.20), sCoarse = pick(coarse, nc, 0.20);
+        // kalit kadrlar odatdagi kadrlardan biroz shovqinliroq siqiladi, shuning uchun 0.75
+        a.sigma = Math.min(Math.max(0.75f * sFine, 0.003f), 0.07f);
+        float r = Math.min(Math.max(sCoarse / Math.max(sFine, 1e-4f), 0.26f), 0.92f);
+        // model: sigma(x) ~ 1/sqrt(1 + x^2/L^2);  r = sigma(4)/sigma(1)  =>  L^2 = (16 r^2 - 1) / (1 - r^2)
+        a.grain2 = Math.min(Math.max((16f * r * r - 1f) / (1f - r * r), 0f), 60f);
+    }
+
+    private static float std(float[] v, int stride, int x0, int y0, int n) {
+        double s = 0, s2 = 0;
+        for (int y = 0; y < n; y++) {
+            int o = (y0 + y) * stride + x0;
+            for (int x = 0; x < n; x++) {
+                float t = v[o + x];
+                s += t;
+                s2 += t * t;
+            }
+        }
+        double m = s / (n * n);
+        return (float) Math.sqrt(Math.max(0, s2 / (n * n) - m * m));
     }
 }

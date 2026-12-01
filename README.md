@@ -5,10 +5,13 @@ Old kamerada yoki yomon yorug'likda olingan xira, shovqinli videolarni tiniqlash
 ## Nima qiladi
 
 1. **Yorug'lik va rang** - video bo'ylab bir nechta kadr tahlil qilinadi: qora/oq nuqta, gamma va oq balansi avtomatik tanlanadi.
-2. **Shovqinni kamaytirish** - chegaralarni saqlaydigan fazoviy filtr (rang shovqini kuchliroq tekislanadi) va
-   harakat yo'q joylarda qo'shni kadrlarni birlashtiradigan vaqt bo'yicha filtr.
-3. **Aniqlik** - ikki masshtabli "unsharp mask"; qolgan shovqin kuchaytirilmaydi.
-4. Natija H.264 bilan qayta kodlanadi, ovoz o'zgarishsiz ko'chiriladi. Asl fayl o'zgarmaydi.
+2. **Shovqinni o'lchash** - yoritilgan kadrlarning bir tekis joylaridan shovqin kuchi va "donadorligi" aniqlanadi.
+3. **Kadrlarni jamlash** - kameraning umumiy siljishi (qo'l titrashi) har kadrda topiladi va oldingi kadrlar shunga moslab
+   joriy kadr bilan o'rtachalanadi (8 kadrgacha). Harakatlanayotgan obyektlar joyida jamlash qaytadan boshlanadi.
+4. **Ko'p masshtabli fazoviy filtr** - chegaralarni saqlaydigan filtr 1, 2, 4, 8 piksel qadam bilan to'rt marta qo'llanadi:
+   yirik donali rang dog'lari ham tekislanadi; yorqinlik ehtiyotkor, rang kuchliroq tozalanadi.
+5. **Aniqlik** - ikki masshtabli "unsharp mask"; tabiiy ko'rinish uchun asl yorqinlik to'qimasidan ozgina qaytariladi.
+6. Natija H.264 bilan qayta kodlanadi, ovoz o'zgarishsiz ko'chiriladi. Asl fayl o'zgarmaydi.
 
 Hammasi telefonning GPU'sida (OpenGL ES 2.0 shaderlari, `app/src/main/res/raw`) bajariladi.
 
@@ -20,6 +23,7 @@ Hammasi telefonning GPU'sida (OpenGL ES 2.0 shaderlari, `app/src/main/res/raw`) 
 |---|---|
 | `AutoTune`, `Analysis`, `Tuning` | kadrlarni tahlil qilish va shader qiymatlarini hisoblash |
 | `GlPipeline`, `EglCore` | GPU'dagi ishlov zanjiri |
+| `MotionEstimator` | kadrlar orasidagi kamera siljishini topish |
 | `FrameSource` | videoni dekodlab, kadrlarni teksturaga uzatish |
 | `Exporter` | qayta kodlash va MP4 ga yozish |
 | `Previewer` | "oldin/keyin" ko'rinishi (xuddi eksportdagi zanjir orqali) |
