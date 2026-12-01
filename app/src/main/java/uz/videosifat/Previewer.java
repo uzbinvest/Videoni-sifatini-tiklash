@@ -21,7 +21,7 @@ final class Previewer {
     /**
      * @param warmup nechta ketma-ket kadrga ishlov berilishi (vaqt bo'yicha filtr to'liq ishlashi uchun)
      */
-    static Frames render(Context ctx, Uri uri, VideoInfo video, Tuning tuning, long timeUs, int warmup) throws IOException {
+    static Frames render(Context ctx, Uri uri, VideoInfo video, Tuning tuning, long timeUs, int warmup, AiEnhancer ai) throws IOException {
         int w = video.width & ~1, h = video.height & ~1;
         EglCore egl = null;
         FrameSource source = null;
@@ -34,7 +34,8 @@ final class Previewer {
             while (frames < warmup) {
                 int r = source.step(matrix);
                 if (r == FrameSource.FRAME) {
-                    pipeline.process(matrix, tuning);
+                    // neyron tarmoq sekin: oraliq kadrlar usiz o'tadi, faqat oxirgi kadr u bilan qayta chiziladi
+                    pipeline.process(matrix, tuning, null);
                     frames++;
                     idle = 0;
                 } else if (r == FrameSource.END) {
@@ -44,6 +45,7 @@ final class Previewer {
                 }
             }
             if (frames == 0) throw new IOException("no frame decoded for preview");
+            if (ai != null && tuning.aiMix > 0.01f) pipeline.redrawWithAi(tuning, ai);
             GlPipeline.checkError("preview");
             Frames out = new Frames();
             out.after = read(w, h, video.rotation);

@@ -11,7 +11,10 @@ Old kamerada yoki yomon yorug'likda olingan xira, shovqinli videolarni tiniqlash
 4. **Ko'p masshtabli fazoviy filtr** - chegaralarni saqlaydigan filtr 1, 2, 4, 8 piksel qadam bilan to'rt marta qo'llanadi:
    yirik donali rang dog'lari ham tekislanadi; yorqinlik ehtiyotkor, rang kuchliroq tozalanadi.
 5. **Aniqlik** - ikki masshtabli "unsharp mask"; tabiiy ko'rinish uchun asl yorqinlik to'qimasidan ozgina qaytariladi.
-6. Natija H.264 bilan qayta kodlanadi, ovoz o'zgarishsiz ko'chiriladi. Asl fayl o'zgarmaydi.
+6. **AI tiniqlashtirish (ixtiyoriy)** - tozalangan kadr yarim o'lchamga kichraytirilib, bo'lak-bo'lak Real-ESRGAN
+   ("general v3", BSD-3 litsenziyasi) neyron tarmog'idan o'tkaziladi va natija asl kadr bilan aralashtiriladi.
+   Model TensorFlow Lite orqali telefon GPU'sida ishlaydi (bo'lmasa - CPU'da, ancha sekin).
+7. Natija H.264 bilan qayta kodlanadi, ovoz o'zgarishsiz ko'chiriladi. Asl fayl o'zgarmaydi.
 
 Hammasi telefonning GPU'sida (OpenGL ES 2.0 shaderlari, `app/src/main/res/raw`) bajariladi.
 
@@ -24,6 +27,7 @@ Hammasi telefonning GPU'sida (OpenGL ES 2.0 shaderlari, `app/src/main/res/raw`) 
 | `AutoTune`, `Analysis`, `Tuning` | kadrlarni tahlil qilish va shader qiymatlarini hisoblash |
 | `GlPipeline`, `EglCore` | GPU'dagi ishlov zanjiri |
 | `MotionEstimator` | kadrlar orasidagi kamera siljishini topish |
+| `AiEnhancer` | neyron tarmoqni yuklash va ishga tushirish (`assets/enhance_x2_*.tflite`) |
 | `FrameSource` | videoni dekodlab, kadrlarni teksturaga uzatish |
 | `Exporter` | qayta kodlash va MP4 ga yozish |
 | `Previewer` | "oldin/keyin" ko'rinishi (xuddi eksportdagi zanjir orqali) |

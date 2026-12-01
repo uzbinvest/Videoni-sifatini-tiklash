@@ -42,4 +42,9 @@
     <string name="err_memory">Out of memory. Close other apps and try again.</string>
     <string name="err_unexpected">Unexpected error: %1$s</string>
     <string name="footer">The app reduces noise, sharpens the picture and corrects light and colour. It cannot recreate lost detail: a badly blurred or out-of-focus video will not be fully restored. The original file is not changed; everything runs on the phone.</string>
+    <string name="ai_switch">Enhance with AI</string>
+    <string name="ai_unsupported">AI is not available for this video size (too small or 4K)</string>
+    <string name="label_ai">AI strength: %1$d%%</string>
+    <string name="ai_note">AI runs every frame through a neural network: the picture gets crisper, but processing is several times slower.</string>
+    <string name="result_ai">AI ran on %1$s</string>
 </resources>

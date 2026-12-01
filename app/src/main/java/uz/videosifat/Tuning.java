@@ -15,6 +15,8 @@ final class Tuning {
     float sharp, gate, contrast, sat;
     /** Asl mayda yorqinlik to'qimasining qaytariladigan ulushi. */
     float grain;
+    /** Neyron tarmoq natijasining ulushi (0 = AI o'chirilgan). */
+    float aiMix;
 
     private static float clamp(float v, float lo, float hi) {
         return Math.max(lo, Math.min(hi, v));
@@ -30,8 +32,9 @@ final class Tuning {
      * @param sharp   0..1 (0.5 - avto)
      * @param light   0..1.5 (1 - avto tuzatish to'liq qo'llanadi, 0 - tegilmaydi)
      * @param color   0..1.5 (1 - avto)
+     * @param ai      0..1 neyron tarmoq natijasining ulushi (0 - o'chirilgan)
      */
-    static Tuning compute(Analysis a, float denoise, float sharp, float light, float color) {
+    static Tuning compute(Analysis a, float denoise, float sharp, float light, float color, float ai) {
         Tuning t = new Tuning();
         t.black = clamp(a.black * light, 0f, 0.3f);
         t.white = clamp(1f + (a.white - 1f) * light, t.black + 0.2f, 1f);
@@ -65,6 +68,12 @@ final class Tuning {
 
         t.sharp = sharp * 1.2f;
         t.grain = t.denoise ? 0.15f : 0f;
+        t.aiMix = clamp(ai, 0f, 1f);
+        if (t.aiMix > 0.01f) {
+            // neyron tarmoq natijasi o'zi tiniq: qo'shimcha aniqlik kuchaytirishi kamaytiriladi
+            t.sharp *= 1f - 0.6f * t.aiMix;
+            t.grain *= 1f - 0.4f * t.aiMix;
+        }
         // filtrdan keyin qolgan shovqin kuchaytirilmasligi uchun aniqlik bo'sag'asi
         t.gate = 0.003f + (t.denoise ? 0.12f : 0.8f) * s;
         return t;

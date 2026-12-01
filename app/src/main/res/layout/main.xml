@@ -166,6 +166,35 @@
                 android:max="150"
                 android:minHeight="40dp" />
 
+            <CheckBox
+                android:id="@+id/aiSwitch"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:checked="true"
+                android:minHeight="48dp"
+                android:text="@string/ai_switch"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/labelAi"
+                style="@style/Body"
+                android:layout_marginTop="2dp"
+                android:textColor="?android:attr/textColorPrimary" />
+
+            <SeekBar
+                android:id="@+id/seekAi"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:max="100"
+                android:minHeight="40dp" />
+
+            <TextView
+                style="@style/Body"
+                android:layout_marginTop="2dp"
+                android:text="@string/ai_note"
+                android:textSize="12sp" />
+
             <Button
                 android:id="@+id/btnAuto"
                 style="@android:style/Widget.Material.Button.Borderless.Colored"

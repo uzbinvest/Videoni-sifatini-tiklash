@@ -42,4 +42,9 @@
     <string name="err_memory">Xotira yetmadi. Boshqa ilovalarni yopib, qayta urinib ko‘ring.</string>
     <string name="err_unexpected">Kutilmagan xato: %1$s</string>
     <string name="footer">Ilova shovqinni kamaytiradi, tasvirni tiniqlashtiradi, yorug‘lik va rangni to‘g‘rilaydi. U yo‘qolgan detallarni qayta yarata olmaydi: juda xira yoki fokusdan chiqqan video to‘liq tiklanmaydi. Asl fayl o‘zgarmaydi, hammasi telefonning o‘zida bajariladi.</string>
+    <string name="ai_switch">AI bilan tiniqlashtirish</string>
+    <string name="ai_unsupported">AI bu video o‘lchamida ishlamaydi (juda kichik yoki 4K)</string>
+    <string name="label_ai">AI kuchi: %1$d%%</string>
+    <string name="ai_note">AI har bir kadrni neyron tarmoqdan o‘tkazadi: tasvir tiniqroq chiqadi, lekin ishlov bir necha barobar sekinlashadi.</string>
+    <string name="result_ai">AI: %1$s da ishladi</string>
 </resources>

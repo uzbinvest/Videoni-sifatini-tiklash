@@ -29,6 +29,8 @@ final class Exporter {
     static final class Result {
         int frames;
         boolean audioCopied, audioDropped;
+        /** Neyron tarmoq ishlatilgan bo'lsa: "GPU" yoki "CPU"; aks holda null. */
+        String aiBackend;
         int width, height;
     }
 
@@ -38,6 +40,7 @@ final class Exporter {
     private final Tuning tuning;
     private final File outFile;
     private final Listener listener;
+    private final AiEnhancer ai;
 
     private MediaCodec encoder;
     private Surface inputSurface;
@@ -55,13 +58,14 @@ final class Exporter {
     private int written;
     private final Result result = new Result();
 
-    Exporter(Context ctx, Uri uri, VideoInfo video, Tuning tuning, File outFile, Listener listener) {
+    Exporter(Context ctx, Uri uri, VideoInfo video, Tuning tuning, File outFile, AiEnhancer ai, Listener listener) {
         this.ctx = ctx;
         this.uri = uri;
         this.video = video;
         this.tuning = tuning;
         this.outFile = outFile;
         this.listener = listener;
+        this.ai = ai;
     }
 
     private void startEncoder(int w, int h) throws IOException {
@@ -125,7 +129,7 @@ final class Exporter {
                     int r = source.step(matrix);
                     if (r == FrameSource.FRAME) {
                         idle = 0;
-                        pipeline.process(matrix, tuning);
+                        pipeline.process(matrix, tuning, ai);
                         if (result.frames == 0) GlPipeline.checkError("first frame");
                         long pts = Math.max(source.presentationTimeUs, lastPts + 1);
                         lastPts = pts;
@@ -147,6 +151,7 @@ final class Exporter {
             copyAudio(Long.MAX_VALUE);
             muxer.stop();
             muxerStarted = false;
+            if (ai != null && tuning.aiMix > 0.01f && GlPipeline.aiSupported(w, h)) result.aiBackend = ai.backend;
             result.audioCopied = audioTrack >= 0;
             result.audioDropped = video.hasAudio && audioTrack < 0;
             return result;

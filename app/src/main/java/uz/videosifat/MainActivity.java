@@ -19,6 +19,8 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
+import android.widget.CheckBox;
+import android.widget.CompoundButton;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.SeekBar;
@@ -34,18 +36,19 @@ import java.util.Locale;
 
 public class MainActivity extends Activity {
     private static final int REQ_PICK = 1, REQ_SAVE = 2;
-    private static final int AUTO_DENOISE = 60, AUTO_SHARP = 50, AUTO_LIGHT = 100, AUTO_COLOR = 100;
+    private static final int AUTO_DENOISE = 60, AUTO_SHARP = 50, AUTO_LIGHT = 100, AUTO_COLOR = 100, AUTO_AI = 70;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     /** Bir vaqtda faqat bitta dekoder/GPU ishi bajarilishi uchun. */
     private final Object codecLock = new Object();
 
     private TextView fileInfo, previewHint, progressText, resultTitle, resultText;
-    private TextView labelDenoise, labelSharp, labelLight, labelColor;
+    private TextView labelDenoise, labelSharp, labelLight, labelColor, labelAi;
+    private CheckBox aiSwitch;
     private View previewCard, tuneCard, runCard, resultCard;
     private Button btnPick, btnAuto, btnStart, btnCancel, btnOpen, btnShare;
     private ImageView preview;
-    private SeekBar seekTime, seekDenoise, seekSharp, seekLight, seekColor;
+    private SeekBar seekTime, seekDenoise, seekSharp, seekLight, seekColor, seekAi;
     private ProgressBar progress, previewBusy;
 
     private Uri videoUri, outUri;
@@ -81,6 +84,9 @@ public class MainActivity extends Activity {
         labelSharp = (TextView) findViewById(R.id.labelSharp);
         labelLight = (TextView) findViewById(R.id.labelLight);
         labelColor = (TextView) findViewById(R.id.labelColor);
+        labelAi = (TextView) findViewById(R.id.labelAi);
+        aiSwitch = (CheckBox) findViewById(R.id.aiSwitch);
+        seekAi = (SeekBar) findViewById(R.id.seekAi);
         previewCard = findViewById(R.id.previewCard);
         tuneCard = findViewById(R.id.tuneCard);
         runCard = findViewById(R.id.runCard);
@@ -173,6 +179,14 @@ public class MainActivity extends Activity {
         seekSharp.setOnSeekBarChangeListener(l);
         seekLight.setOnSeekBarChangeListener(l);
         seekColor.setOnSeekBarChangeListener(l);
+        seekAi.setOnSeekBarChangeListener(l);
+        aiSwitch.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override
+            public void onCheckedChanged(CompoundButton b, boolean checked) {
+                refreshUi();
+                schedulePreview(0);
+            }
+        });
         setAuto();
         refreshUi();
     }
@@ -192,6 +206,7 @@ public class MainActivity extends Activity {
         seekSharp.setProgress(AUTO_SHARP);
         seekLight.setProgress(AUTO_LIGHT);
         seekColor.setProgress(AUTO_COLOR);
+        seekAi.setProgress(AUTO_AI);
         updateLabels();
     }
 
@@ -200,11 +215,20 @@ public class MainActivity extends Activity {
         labelSharp.setText(getString(R.string.label_sharp, seekSharp.getProgress()));
         labelLight.setText(getString(R.string.label_light, seekLight.getProgress()));
         labelColor.setText(getString(R.string.label_color, seekColor.getProgress()));
+        labelAi.setText(getString(R.string.label_ai, seekAi.getProgress()));
     }
 
     private Tuning currentTuning() {
         return Tuning.compute(analysis, seekDenoise.getProgress() / 100f, seekSharp.getProgress() / 100f,
-                seekLight.getProgress() / 100f, seekColor.getProgress() / 100f);
+                seekLight.getProgress() / 100f, seekColor.getProgress() / 100f, aiOn() ? seekAi.getProgress() / 100f : 0f);
+    }
+
+    private boolean aiPossible() {
+        return video != null && GlPipeline.aiSupported(video.width & ~1, video.height & ~1);
+    }
+
+    private boolean aiOn() {
+        return aiSwitch.isChecked() && aiPossible();
     }
 
     // ------------------------------------------------------------------ fayl tanlash va tahlil
@@ -372,7 +396,8 @@ public class MainActivity extends Activity {
                 String error = null;
                 try {
                     synchronized (codecLock) {
-                        frames = Previewer.render(MainActivity.this, uri, v, t, timeUs, 10);
+                        frames = Previewer.render(MainActivity.this, uri, v, t, timeUs, 10,
+                                t.aiMix > 0.01f ? AiEnhancer.get(MainActivity.this) : null);
                     }
                 } catch (IOException e) {
                     error = describe(e);
@@ -425,6 +450,10 @@ public class MainActivity extends Activity {
         seekLight.setEnabled(edit);
         seekColor.setEnabled(edit);
         btnAuto.setEnabled(edit);
+        boolean aiOk = aiPossible();
+        aiSwitch.setEnabled(edit && aiOk);
+        aiSwitch.setText(aiOk || !ready ? R.string.ai_switch : R.string.ai_unsupported);
+        seekAi.setEnabled(edit && aiOn());
         btnStart.setVisibility(busy ? View.GONE : View.VISIBLE);
         btnCancel.setVisibility(busy ? View.VISIBLE : View.GONE);
         progress.setVisibility(busy ? View.VISIBLE : View.GONE);
@@ -514,7 +543,8 @@ public class MainActivity extends Activity {
                 long size = 0;
                 try {
                     synchronized (codecLock) {
-                        result = new Exporter(MainActivity.this, uri, v, t, temp, listener).run();
+                        result = new Exporter(MainActivity.this, uri, v, t, temp,
+                                t.aiMix > 0.01f ? AiEnhancer.get(MainActivity.this) : null, listener).run();
                     }
                     ui.post(new Runnable() {
                         @Override
@@ -609,6 +639,7 @@ public class MainActivity extends Activity {
             resultTitle.setTextColor(color(R.color.ok));
             StringBuilder sb = new StringBuilder();
             sb.append(getString(R.string.result_line, r.frames, r.width + "×" + r.height, formatSize(size), formatDuration(tookMs)));
+            if (r.aiBackend != null) sb.append('\n').append(getString(R.string.result_ai, r.aiBackend));
             if (r.audioDropped) sb.append('\n').append(getString(R.string.result_no_audio));
             resultText.setText(sb.toString());
             btnOpen.setVisibility(View.VISIBLE);

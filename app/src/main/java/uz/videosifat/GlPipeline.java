@@ -21,7 +21,7 @@ final class GlPipeline {
 
     final int width, height;
     final int oesTexture;
-    private final int pTone, pThumb, pDenoise, pTemporal, pFinish;
+    private final int pTone, pCopy, pThumb, pDenoise, pTemporal, pFinish;
     private final int[] fbo = new int[5], tex = new int[5];   // 0: yoritilgan, 1-2: filtr bosqichlari, 3-4: jamlangan tarix
     private final int[] thumbFbo = new int[1], thumbTex = new int[1];
     private final int thumbW, thumbH;
@@ -31,11 +31,20 @@ final class GlPipeline {
     private int history = 0;
     private boolean firstFrame = true;
 
+    // neyron tarmoq uchun: yarim o'lchamli kirish, ikki barobar kattalashgan natija teksturasi
+    private final int[] aiFbo = new int[1], aiInTex = new int[1], aiOutTex = new int[1];
+    private int aiW, aiH, aiTile;
+    private int lastClean;
+    private byte[] tileBytes, outBytes;
+    private float[] tileFloats, outFloats;
+    private ByteBuffer tileBuffer, outBuffer;
+
     GlPipeline(Resources res, int width, int height) {
         this.width = width;
         this.height = height;
         String vertex = load(res, R.raw.vertex);
         pTone = program(vertex, "#extension GL_OES_EGL_image_external : require\n#define SAMPLER samplerExternalOES\n" + load(res, R.raw.tone));
+        pCopy = program(vertex, "#define SAMPLER sampler2D\n" + load(res, R.raw.tone));
         pThumb = program(vertex, load(res, R.raw.thumb));
         pDenoise = program(vertex, load(res, R.raw.denoise));
         pTemporal = program(vertex, load(res, R.raw.temporal));
@@ -173,8 +182,123 @@ final class GlPipeline {
         tone(stMatrix, 0, 0f, 1f, 1f, 1f, 1f, 1f);
     }
 
-    /** Dekoderdagi joriy kadrga to'liq ishlov berib, chiqish sirtiga chizadi. */
-    void process(float[] stMatrix, Tuning t) {
+    /** Bu video o'lchamida neyron tarmoqni ishlatsa bo'ladimi (juda kichik yoki juda katta kadrlar uchun yo'q). */
+    static boolean aiSupported(int width, int height) {
+        return AiEnhancer.tileFor(width / 2, height / 2) > 0 && (long) width * height <= 3200000L;
+    }
+
+    private void prepareAi(AiEnhancer ai) throws java.io.IOException {
+        if (aiTile > 0) return;
+        aiW = width / 2;
+        aiH = height / 2;
+        int size = AiEnhancer.tileFor(aiW, aiH);
+        ai.prepare(size);
+        GLES20.glGenTextures(1, aiInTex, 0);
+        GLES20.glGenFramebuffers(1, aiFbo, 0);
+        target(aiInTex[0], aiFbo[0], aiW, aiH);
+        GLES20.glGenTextures(1, aiOutTex, 0);
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, aiOutTex[0]);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE);
+        GLES20.glTexImage2D(GLES20.GL_TEXTURE_2D, 0, GLES20.GL_RGBA, aiW * 2, aiH * 2, 0, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, null);
+        GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, 0);
+        tileBytes = new byte[size * size * 4];
+        tileFloats = new float[size * size * 3];
+        outFloats = new float[4 * size * size * 3];
+        outBytes = new byte[4 * size * size * 4];
+        tileBuffer = ByteBuffer.allocateDirect(tileBytes.length).order(ByteOrder.nativeOrder());
+        outBuffer = ByteBuffer.allocateDirect(outBytes.length).order(ByteOrder.nativeOrder());
+        aiTile = size;
+    }
+
+    /** Bo'laklarning joylashuvi: {boshlanish, ichki qism boshi, ichki qism oxiri} (bir o'q bo'yicha). */
+    private static int[][] tilePlan(int n, int size) {
+        int step = size - 2 * AiEnhancer.PAD;
+        int count = 1;
+        while ((count - 1) * step + size < n) count++;
+        int[][] out = new int[count][3];
+        int prev = 0;
+        for (int i = 0; i < count; i++) {
+            int x = Math.min(i * step, n - size);
+            int end = i == count - 1 ? n : x + size - AiEnhancer.PAD;
+            out[i][0] = x;
+            out[i][1] = prev;
+            out[i][2] = end;
+            prev = end;
+        }
+        return out;
+    }
+
+    /** Tozalangan kadrni yarim o'lchamga kichraytirib, bo'lak-bo'lak neyron tarmoqdan o'tkazadi; natija aiOutTex da. */
+    private void runAi(int cleanTexture, AiEnhancer ai) throws java.io.IOException {
+        prepareAi(ai);
+        final int T = aiTile, T2 = 2 * aiTile;
+        begin(pCopy, aiFbo[0], IDENTITY);
+        GLES20.glViewport(0, 0, aiW, aiH);
+        bind(pCopy, "uTex", 0, GLES20.GL_TEXTURE_2D, cleanTexture);
+        set(pCopy, "uBlack", 0f);
+        set(pCopy, "uWhite", 1f);
+        set(pCopy, "uGamma", 1f);
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(pCopy, "uWb"), 1f, 1f, 1f);
+        draw();
+        GLES20.glPixelStorei(GLES20.GL_PACK_ALIGNMENT, 1);
+        GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
+        int[][] xs = tilePlan(aiW, T), ys = tilePlan(aiH, T);
+        for (int[] ty : ys) {
+            for (int[] tx : xs) {
+                GLES20.glBindFramebuffer(GLES20.GL_FRAMEBUFFER, aiFbo[0]);
+                tileBuffer.position(0);
+                GLES20.glReadPixels(tx[0], ty[0], T, T, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, tileBuffer);
+                tileBuffer.position(0);
+                tileBuffer.get(tileBytes);
+                // GL satrlari pastdan yuqoriga; modelga rasm odatdagidek (yuqoridan pastga) beriladi
+                int d = 0;
+                for (int r = 0; r < T; r++) {
+                    int src = (T - 1 - r) * T * 4;
+                    for (int c = 0; c < T; c++, src += 4) {
+                        tileFloats[d++] = (tileBytes[src] & 0xFF) * (1f / 255f);
+                        tileFloats[d++] = (tileBytes[src + 1] & 0xFF) * (1f / 255f);
+                        tileFloats[d++] = (tileBytes[src + 2] & 0xFF) * (1f / 255f);
+                    }
+                }
+                ai.input.position(0);
+                ai.input.put(tileFloats);
+                ai.run();
+                ai.output.position(0);
+                ai.output.get(outFloats);
+                // bo'lakning faqat ichki qismi olinadi (chetlari qo'shni bo'laklar bilan yopiladi)
+                int ow = 2 * (tx[2] - tx[1]), oh = 2 * (ty[2] - ty[1]);
+                int colOffset = 2 * (tx[1] - tx[0]);
+                int o = 0;
+                for (int r = 0; r < oh; r++) {
+                    int localGlRow = 2 * (ty[1] - ty[0]) + r;
+                    int src = ((T2 - 1 - localGlRow) * T2 + colOffset) * 3;
+                    for (int c = 0; c < ow; c++, src += 3) {
+                        float fr = outFloats[src], fg = outFloats[src + 1], fb = outFloats[src + 2];
+                        outBytes[o++] = (byte) (fr <= 0f ? 0 : fr >= 1f ? 255 : (int) (fr * 255f + 0.5f));
+                        outBytes[o++] = (byte) (fg <= 0f ? 0 : fg >= 1f ? 255 : (int) (fg * 255f + 0.5f));
+                        outBytes[o++] = (byte) (fb <= 0f ? 0 : fb >= 1f ? 255 : (int) (fb * 255f + 0.5f));
+                        outBytes[o++] = (byte) 255;
+                    }
+                }
+                outBuffer.position(0);
+                outBuffer.put(outBytes, 0, o);
+                outBuffer.position(0);
+                GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+                GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, aiOutTex[0]);
+                GLES20.glTexSubImage2D(GLES20.GL_TEXTURE_2D, 0, 2 * tx[1], 2 * ty[1], ow, oh, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, outBuffer);
+            }
+        }
+    }
+
+    /**
+     * Dekoderdagi joriy kadrga to'liq ishlov berib, chiqish sirtiga chizadi.
+     *
+     * @param ai null bo'lmasa va sozlamalarda yoqilgan bo'lsa, kadr neyron tarmoqdan ham o'tkaziladi
+     */
+    void process(float[] stMatrix, Tuning t, AiEnhancer ai) throws java.io.IOException {
         tone(stMatrix, fbo[0], t.black, t.white, t.gamma, t.wb[0], t.wb[1], t.wb[2]);
         int current = tex[0];
         if (t.denoise) {
@@ -218,9 +342,24 @@ final class GlPipeline {
                 ping = ping == 1 ? 2 : 1;
             }
         }
+        lastClean = current;
+        finish(t, ai);
+    }
+
+    /** Oxirgi ishlov berilgan kadrni (shovqini tozalangan holatidan) neyron tarmoq bilan qayta chizadi. */
+    void redrawWithAi(Tuning t, AiEnhancer ai) throws java.io.IOException {
+        if (lastClean != 0) finish(t, ai);
+    }
+
+    private void finish(Tuning t, AiEnhancer ai) throws java.io.IOException {
+        int current = lastClean;
+        boolean useAi = ai != null && t.aiMix > 0.01f && aiSupported(width, height);
+        if (useAi) runAi(current, ai);
         begin(pFinish, 0, IDENTITY);
         bind(pFinish, "uTex", 0, GLES20.GL_TEXTURE_2D, current);
         bind(pFinish, "uOrig", 1, GLES20.GL_TEXTURE_2D, tex[0]);
+        bind(pFinish, "uAi", 2, GLES20.GL_TEXTURE_2D, useAi ? aiOutTex[0] : current);
+        set(pFinish, "uAiMix", useAi ? t.aiMix : 0f);
         set(pFinish, "uGrain", t.grain);
         set(pFinish, "uSharp", t.sharp);
         set(pFinish, "uGate", t.gate);
